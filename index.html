@@ -166,6 +166,7 @@ function App() {
         <textarea rows="3" value=${wish} onInput=${e => setWish(e.target.value)}></textarea>
         <button class="cta" disabled=${!photo || busy} onClick=${generate}>${busy ? 'Designing… (up to a minute)' : 'Generate my design'}</button>
         ${genError && html`<p class="err">${genError}</p>`}
+                <p class="center"><button class="chipbtn" onClick=${() => go(3)}>Test email form</button></p>
       </div>`}
 
       ${step === 2 && html`<div>
