@@ -35,6 +35,13 @@ input[type=file]{display:none}
 textarea,input.f{width:100%;border:1.5px solid var(--line);border-radius:10px;padding:12px;font:inherit;font-size:17px;background:var(--card);color:var(--ink)}
 .cta{display:block;width:100%;background:var(--green);color:#fff;border:0;border-radius:12px;padding:16px;font:inherit;font-size:22px;margin-top:22px;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.25)}
 .cta:disabled{opacity:.5}
+.cmp{position:relative;border-radius:16px;overflow:hidden;user-select:none;touch-action:none}
+.cmp img{width:100%;display:block}
+.cmp .top-img{position:absolute;inset:0;height:100%;object-fit:cover}
+.tag{position:absolute;top:12px;background:var(--green);color:#fff;font-family:system-ui,sans-serif;font-size:15px;padding:5px 12px;border-radius:8px}
+.line{position:absolute;top:0;bottom:0;width:3px;background:#fff;transform:translateX(-50%);pointer-events:none}
+.knob{position:absolute;top:50%;width:38px;height:38px;border-radius:50%;background:#fff;color:#333;display:grid;place-items:center;transform:translate(-50%,-50%);box-shadow:0 2px 8px rgba(0,0,0,.35);pointer-events:none;font-family:system-ui}
+.cmp input[type=range]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
 .cap{text-align:center;font-style:italic;color:#5A6659;margin:14px 0 0}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .cap{color:#A5B1A3}}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center}
@@ -56,6 +63,8 @@ const html = htm.bind(React.createElement);
 
 /* Change the company name here */
 const COMPANY = 'Evergreen Landscaping';
+/* Demo "AI" look applied to the concept image (real AI comes later) */
+const CONCEPT_FILTER = 'saturate(1.35) contrast(1.1) brightness(1.04) sepia(.12)';
 
 const Tree = () => html`<svg width="42" height="52" viewBox="0 0 42 52" fill="#fff" aria-hidden="true">
   <path d="M21 2 L31 18 H25 L35 32 H27 L38 46 H4 L15 32 H7 L17 18 H11Z"/><rect x="19" y="44" width="4" height="8"/></svg>`;
@@ -83,9 +92,11 @@ function App() {
   const [photo, setPhoto] = useState(null);
   const [wish, setWish] = useState('Add a paver patio, a fire pit, and low-maintenance plants.');
   const [busy, setBusy] = useState(false);
+  const [pos, setPos] = useState(50);
   const [form, setForm] = useState({ name:'', email:'', phone:'', address:'' });
   const [error, setError] = useState('');
   const [sent, setSent] = useState(false);
+  const [sending, setSending] = useState(false);
   const [menu, setMenu] = useState(false);
   const [result, setResult] = useState(null);
   const [genError, setGenError] = useState('');
@@ -110,9 +121,19 @@ function App() {
     } catch (e) { setGenError(e.message); }
     setBusy(false);
   };
-  const send = () => {
+  const send = async () => {
     if (!form.name.trim() || !form.email.includes('@')) { setError('Please enter your name and a valid email.'); return; }
-    setError(''); setSent(true);
+    setError(''); setSending(true);
+    try {
+      const r = await fetch('https://formspree.io/f/xjywngvd', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({ _subject: 'New estimate request from ' + form.name, name: form.name, email: form.email, phone: form.phone, address: form.address, wish: wish })
+      });
+      if (!r.ok) throw new Error('send failed');
+      setSent(true);
+    } catch (e) { setError('Could not send your request. Check your connection and try again.'); }
+    setSending(false);
   };
   const go = n => { setStep(n); setMenu(false); window.scrollTo(0, 0); };
   const set = k => e => setForm({ ...form, [k]: e.target.value });
@@ -168,15 +189,15 @@ function App() {
           <div><img src=${result} alt="Your design"/><span>Your design</span></div>
         </div>
         ${sent ? html`<div class="ok"><h3 style=${{marginTop:0}}>Request ready, ${form.name}!</h3>
-            <p style=${{margin:0}}>${COMPANY} will see both photos and your idea: “${wish}”</p></div>`
+            <p style=${{margin:0}}>${COMPANY} received your request and will contact you soon.</p></div>`
         : html`<div>
           <label>Name</label><input class="f" value=${form.name} onInput=${set('name')} autocomplete="name"/>
           <label>Email</label><input class="f" type="email" value=${form.email} onInput=${set('email')} autocomplete="email"/>
           <label>Phone</label><input class="f" type="tel" value=${form.phone} onInput=${set('phone')} autocomplete="tel"/>
           <label>Project address</label><input class="f" value=${form.address} onInput=${set('address')} autocomplete="street-address"/>
-          <p class="cap">Both photos go to your landscaper.</p>
+          <p class="cap">Your details and request go to your landscaper.</p>
           ${error && html`<p class="err">${error}</p>`}
-          <button class="cta" onClick=${send}>Send to Evergreen</button>
+          <button class="cta" disabled=${sending} onClick=${send}>${sending ? 'Sending…' : 'Send to Evergreen'}</button>
         </div>`}
       </div>`}
     </main>
