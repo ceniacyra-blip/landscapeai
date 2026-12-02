@@ -254,16 +254,7 @@ function App() {
       </div>`}
 
       ${step === 2 && html`<div>
-        <h3 class="sh">AI-generated design</h3>
-        <img class="pic" src=${result} alt="AI-generated design"/>
-        <button class="cta" onClick=${() => go(3)}>Get a free estimate</button>
-        <h3 class="sh">Original photo</h3>
-        <img class="pic" src=${photo} alt="Original photo"/>
-        <h3 class="sh">Side-by-side comparison</h3>
-        <div class="pair">
-          <div><img src=${photo} alt="Before"/><span>Before</span></div>
-          <div><img src=${result} alt="AI concept"/><span>AI concept</span></div>
-        </div>
+                <div class="cmp"><img src=${photo} alt="Before"/><img class="top-img" src=${result} alt="After" style=${{clipPath:'inset(0 0 0 ' + pos + '%)'}}/><span class="tag" style=${{left:'12px'}}>Before</span><span class="tag" style=${{right:'12px'}}>Concept</span><div class="line" style=${{left:pos + '%'}}></div><div class="knob" style=${{left:pos + '%'}}>↔</div><input type="range" min="0" max="100" value=${pos} onInput=${e => setPos(Number(e.target.value))} aria-label="Slide to compare before and after"/></div>
         <p class="cap">AI concept for inspiration</p>
         <button class="cta" onClick=${() => go(3)}>Get a free estimate</button>
       </div>`}
