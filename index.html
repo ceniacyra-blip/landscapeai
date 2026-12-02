@@ -66,7 +66,10 @@ const html = htm.bind(React.createElement);
    yoursite.vercel.app/?company=evergreen
    To switch a company OFF, set active:false or delete its entry. */
 const COMPANIES = {
-  evergreen: { name: 'Evergreen Landscaping', green: '#1F4A2B', amber: '#C8903A', form: 'xjywngvd', active: true }
+  evergreen: { name: 'Evergreen Landscaping', green: '#1F4A2B', amber: '#C8903A', form: 'xjywngvd', active: true },
+  /* Demo company so you can see a second look. Its leads also go to your Formspree. */
+  skyblue: { name: 'Blue Sky Gardens', green: '#1F4A6B', amber: '#D9A441', form: 'xjywngvd', active: true }
+  /* To add a company: copy a line above, add a comma, and change the name, colors and form id. */
 };
 const slug = (new URLSearchParams(window.location.search).get('company') || 'evergreen').toLowerCase();
 const CO = COMPANIES[slug];
@@ -173,7 +176,7 @@ function App() {
       const r = await fetch('https://formspree.io/f/' + CO.form, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify({ _subject: 'New sign-up for more designs (' + COMPANY + ')', email: gEmail, note: 'Signed up to unlock more designs' })
+                body: JSON.stringify({ _subject: 'NEW LEAD (sign-up) for ' + COMPANY, type: 'LEAD - signed up for more designs', company: COMPANY, email: gEmail, wish: wish })
       });
       if (!r.ok) throw new Error('failed');
       writeKey('la_signed', '1'); setSignedUp(true); setGate(false);
@@ -187,7 +190,7 @@ function App() {
       const r = await fetch('https://formspree.io/f/' + CO.form, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify({ _subject: 'New estimate request from ' + form.name + ' (' + COMPANY + ')', name: form.name, email: form.email, phone: form.phone, address: form.address, wish: wish })
+                body: JSON.stringify({ _subject: 'NEW ESTIMATE REQUEST for ' + COMPANY + ' from ' + form.name, type: 'ESTIMATE REQUEST', company: COMPANY, name: form.name, email: form.email, phone: form.phone, address: form.address, wish: wish })
       });
       if (!r.ok) throw new Error('send failed');
       setSent(true);
