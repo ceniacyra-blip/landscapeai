@@ -183,14 +183,27 @@ function App() {
     } catch (e) { setGErr('Could not sign you up. Check your connection and try again.'); }
     setGBusy(false);
   };
-  const send = async () => {
+    const send = async () => {
     if (!form.name.trim() || !form.email.includes('@')) { setError('Please enter your name and a valid email.'); return; }
     setError(''); setSending(true);
+    let beforeUrl = '', afterUrl = '';
+    try {
+      const up = async (img, kind) => {
+        if (!img) return '';
+        const r = await fetch('/api/upload', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ image: await shrink(img), kind, company: slug })
+        });
+        const d = await r.json();
+        return r.ok ? d.url : '';
+      };
+      [beforeUrl, afterUrl] = await Promise.all([up(photo, 'before'), up(result, 'after')]);
+    } catch (e) { /* if photos fail to save, we still send the request */ }
     try {
       const r = await fetch('https://formspree.io/f/' + CO.form, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                body: JSON.stringify({ _subject: 'NEW ESTIMATE REQUEST for ' + COMPANY + ' from ' + form.name, type: 'ESTIMATE REQUEST', company: COMPANY, name: form.name, email: form.email, phone: form.phone, address: form.address, wish: wish })
+        body: JSON.stringify({ _subject: 'NEW ESTIMATE REQUEST for ' + COMPANY + ' from ' + form.name, type: 'ESTIMATE REQUEST', company: COMPANY, name: form.name, email: form.email, phone: form.phone, address: form.address, wish: wish, before_photo: beforeUrl || '(photo not saved)', after_design: afterUrl || '(design not saved)' })
       });
       if (!r.ok) throw new Error('send failed');
       setSent(true);
