@@ -227,6 +227,7 @@ function App() {
         <textarea rows="3" value=${wish} onInput=${e => setWish(e.target.value)}></textarea>
         <button class="cta" disabled=${!photo || busy} onClick=${generate}>${busy ? 'Designing… (up to a minute)' : 'Generate my design'}</button>
         <p class="cap">${left} free design${left === 1 ? '' : 's'} left</p>
+                <p class="cap" style=${{fontSize:'14px',marginTop:'8px'}}>Your photo is sent to an AI service to create your design. It is not shared with anyone else.</p>
         ${genError && html`<p class="err">${genError}</p>`}
         ${gate && html`<div class="ok">
           <h3 style=${{marginTop:0}}>Want another design?</h3>
@@ -265,7 +266,7 @@ function App() {
           <label>Email</label><input class="f" type="email" value=${form.email} onInput=${set('email')} autocomplete="email"/>
           <label>Phone</label><input class="f" type="tel" value=${form.phone} onInput=${set('phone')} autocomplete="tel"/>
           <label>Project address</label><input class="f" value=${form.address} onInput=${set('address')} autocomplete="street-address"/>
-          <p class="cap">Your details and request go to your landscaper.</p>
+                    <p class="cap">Your details and request go to ${COMPANY}, only so they can contact you about your estimate.</p>
           ${error && html`<p class="err">${error}</p>`}
           <button class="cta" disabled=${sending} onClick=${send}>${sending ? 'Sending…' : 'Send to ' + COMPANY}</button>
         </div>`}
