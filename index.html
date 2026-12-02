@@ -81,7 +81,6 @@ if (CO) {
    MAX_WITH_SIGNUP = total designs after they sign up with email. */
 const FREE_DESIGNS = 1;
 const MAX_WITH_SIGNUP = 5;
-const TEST_MODE = new URLSearchParams(window.location.search).get('testlimit') === '1';
 const readKey = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const writeKey = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 /* Demo "AI" look applied to the concept image (real AI comes later) */
@@ -151,21 +150,20 @@ function App() {
     }
     setBusy(true); setGenError('');
     try {
-      let img;
-      if (TEST_MODE) { await new Promise(ok => setTimeout(ok, 800)); img = photo; }
-      else {
-        const r = await fetch('/api/generate', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ image: await shrink(photo), wish })
-        });
-        const d = await r.json();
-        if (!r.ok) throw new Error(d.error || 'Something went wrong');
-        img = d.image;
+      const r = await fetch('/api/generate', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image: await shrink(photo), wish })
+      });
+      const d = await r.json();
+      if (!r.ok) {
+        console.log('AI error:', d.error);
+        throw new Error([400, 429].includes(r.status) && d.error ? d.error : 'We could not create your design right now. Please try again in a moment.');
       }
+      const img = d.image;
       const n = used + 1;
       setUsed(n); writeKey('la_used', String(n));
       setResult(img); setGate(false); setStep(2); window.scrollTo(0, 0);
-    } catch (e) { setGenError(e.message); }
+    } catch (e) { setGenError(e instanceof TypeError ? 'Connection problem. Please check your internet and try again.' : e.message); }
     setBusy(false);
   };
   const unlock = async () => {
@@ -227,7 +225,7 @@ function App() {
         <textarea rows="3" value=${wish} onInput=${e => setWish(e.target.value)}></textarea>
         <button class="cta" disabled=${!photo || busy} onClick=${generate}>${busy ? 'Designing… (up to a minute)' : 'Generate my design'}</button>
         <p class="cap">${left} free design${left === 1 ? '' : 's'} left</p>
-                <p class="cap" style=${{fontSize:'14px',marginTop:'8px'}}>Your photo is sent to an AI service to create your design. It is not shared with anyone else.</p>
+        <p class="cap" style=${{fontSize:'14px',marginTop:'8px'}}>Your photo is sent to an AI service to create your design. It is not shared with anyone else.</p>
         ${genError && html`<p class="err">${genError}</p>`}
         ${gate && html`<div class="ok">
           <h3 style=${{marginTop:0}}>Want another design?</h3>
@@ -236,7 +234,6 @@ function App() {
           ${gErr && html`<p class="err">${gErr}</p>`}
           <button class="cta" disabled=${gBusy} onClick=${unlock}>${gBusy ? 'Saving…' : 'Unlock more designs'}</button>
         </div>`}
-        <p class="center"><button class="chipbtn" onClick=${() => go(3)}>Test email form</button></p>
       </div>`}
 
       ${step === 2 && html`<div>
@@ -266,7 +263,7 @@ function App() {
           <label>Email</label><input class="f" type="email" value=${form.email} onInput=${set('email')} autocomplete="email"/>
           <label>Phone</label><input class="f" type="tel" value=${form.phone} onInput=${set('phone')} autocomplete="tel"/>
           <label>Project address</label><input class="f" value=${form.address} onInput=${set('address')} autocomplete="street-address"/>
-                    <p class="cap">Your details and request go to ${COMPANY}, only so they can contact you about your estimate.</p>
+          <p class="cap">Your details and request go to ${COMPANY}, only so they can contact you about your estimate.</p>
           ${error && html`<p class="err">${error}</p>`}
           <button class="cta" disabled=${sending} onClick=${send}>${sending ? 'Sending…' : 'Send to ' + COMPANY}</button>
         </div>`}
