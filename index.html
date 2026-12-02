@@ -15,7 +15,7 @@
 :root[data-theme="dark"]{--bg:#121A15;--card:#1A2520;--sage:#2A3A30;--ink:#EEF1EA;--line:#3B4A40}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:Georgia,'Times New Roman',serif;line-height:1.5}
-.top{background:#1F4A2B;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:14px 18px;position:relative;z-index:3}
+.top{background:var(--green);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:14px 18px;position:relative;z-index:3}
 .logo{display:flex;align-items:center;gap:12px;font-size:20px;line-height:1.1}
 .menu{background:none;border:0;color:#fff;font-size:30px;line-height:1;cursor:pointer}
 .drop{position:absolute;right:12px;top:100%;background:var(--card);color:var(--ink);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.25);padding:6px;display:grid;min-width:180px}
@@ -61,8 +61,29 @@ label{display:block;font-family:system-ui,sans-serif;font-weight:700;margin:14px
 const { useState } = React;
 const html = htm.bind(React.createElement);
 
-/* Change the company name here */
-const COMPANY = 'Evergreen Landscaping';
+/* ===== COMPANIES =====
+   Each landscaper gets one entry. Their link is:
+   yoursite.vercel.app/?company=evergreen
+   To switch a company OFF, set active:false or delete its entry. */
+const COMPANIES = {
+  evergreen: { name: 'Evergreen Landscaping', green: '#1F4A2B', amber: '#C8903A', form: 'xjywngvd', active: true }
+};
+const slug = (new URLSearchParams(window.location.search).get('company') || 'evergreen').toLowerCase();
+const CO = COMPANIES[slug];
+const COMPANY = CO ? CO.name : 'LandscapeAI';
+if (CO) {
+  document.title = CO.name;
+  document.documentElement.style.setProperty('--green', CO.green);
+  document.documentElement.style.setProperty('--amber', CO.amber);
+}
+/* ===== FREE DESIGN LIMIT =====
+   FREE_DESIGNS = designs anyone can make before signing up.
+   MAX_WITH_SIGNUP = total designs after they sign up with email. */
+const FREE_DESIGNS = 1;
+const MAX_WITH_SIGNUP = 5;
+const TEST_MODE = new URLSearchParams(window.location.search).get('testlimit') === '1';
+const readKey = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const writeKey = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 /* Demo "AI" look applied to the concept image (real AI comes later) */
 const CONCEPT_FILTER = 'saturate(1.35) contrast(1.1) brightness(1.04) sepia(.12)';
 
@@ -87,6 +108,12 @@ const shrink = src => new Promise(ok => {
   im.src = src;
 });
 
+function Off() {
+  return html`<div style=${{maxWidth:'420px',margin:'20vh auto',padding:'0 24px',textAlign:'center'}}>
+    <h2 style=${{color:'var(--green)'}}>This link is not active</h2>
+    <p>Please contact the company directly.</p></div>`;
+}
+
 function App() {
   const [step, setStep] = useState(1);
   const [photo, setPhoto] = useState(null);
@@ -100,6 +127,14 @@ function App() {
   const [menu, setMenu] = useState(false);
   const [result, setResult] = useState(null);
   const [genError, setGenError] = useState('');
+  const [used, setUsed] = useState(Number(readKey('la_used') || 0));
+  const [signedUp, setSignedUp] = useState(readKey('la_signed') === '1');
+  const [gate, setGate] = useState(false);
+  const [gEmail, setGEmail] = useState('');
+  const [gBusy, setGBusy] = useState(false);
+  const [gErr, setGErr] = useState('');
+  const limit = signedUp ? MAX_WITH_SIGNUP : FREE_DESIGNS;
+  const left = Math.max(0, limit - used);
 
   const pickFile = e => {
     const file = e.target.files[0];
@@ -109,26 +144,52 @@ function App() {
     r.readAsDataURL(file);
   };
   const generate = async () => {
+    if (used >= limit) {
+      if (!signedUp) { setGate(true); }
+      else { setGenError('You have used all your designs. Tap "Get a free estimate" and the team will help you from here.'); }
+      return;
+    }
     setBusy(true); setGenError('');
     try {
-      const r = await fetch('/api/generate', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ image: await shrink(photo), wish })
-      });
-      const d = await r.json();
-      if (!r.ok) throw new Error(d.error || 'Something went wrong');
-      setResult(d.image); setStep(2); window.scrollTo(0, 0);
+      let img;
+      if (TEST_MODE) { await new Promise(ok => setTimeout(ok, 800)); img = photo; }
+      else {
+        const r = await fetch('/api/generate', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ image: await shrink(photo), wish })
+        });
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.error || 'Something went wrong');
+        img = d.image;
+      }
+      const n = used + 1;
+      setUsed(n); writeKey('la_used', String(n));
+      setResult(img); setGate(false); setStep(2); window.scrollTo(0, 0);
     } catch (e) { setGenError(e.message); }
     setBusy(false);
+  };
+  const unlock = async () => {
+    if (!gEmail.includes('@')) { setGErr('Please enter a valid email.'); return; }
+    setGErr(''); setGBusy(true);
+    try {
+      const r = await fetch('https://formspree.io/f/' + CO.form, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({ _subject: 'New sign-up for more designs (' + COMPANY + ')', email: gEmail, note: 'Signed up to unlock more designs' })
+      });
+      if (!r.ok) throw new Error('failed');
+      writeKey('la_signed', '1'); setSignedUp(true); setGate(false);
+    } catch (e) { setGErr('Could not sign you up. Check your connection and try again.'); }
+    setGBusy(false);
   };
   const send = async () => {
     if (!form.name.trim() || !form.email.includes('@')) { setError('Please enter your name and a valid email.'); return; }
     setError(''); setSending(true);
     try {
-      const r = await fetch('https://formspree.io/f/xjywngvd', {
+      const r = await fetch('https://formspree.io/f/' + CO.form, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify({ _subject: 'New estimate request from ' + form.name, name: form.name, email: form.email, phone: form.phone, address: form.address, wish: wish })
+        body: JSON.stringify({ _subject: 'New estimate request from ' + form.name + ' (' + COMPANY + ')', name: form.name, email: form.email, phone: form.phone, address: form.address, wish: wish })
       });
       if (!r.ok) throw new Error('send failed');
       setSent(true);
@@ -142,7 +203,7 @@ function App() {
 
   return html`<div>
     <div class="top">
-      <div class="logo"><${Tree}/><span>Evergreen<br/>Landscaping</span></div>
+      <div class="logo"><${Tree}/><span>${COMPANY}</span></div>
       <button class="menu" aria-label="Menu" onClick=${() => setMenu(!menu)}>☰</button>
       ${menu && html`<div class="drop">
         <button onClick=${() => go(1)}>Design your yard</button>
@@ -165,8 +226,16 @@ function App() {
         <h3>What would you like to change?</h3>
         <textarea rows="3" value=${wish} onInput=${e => setWish(e.target.value)}></textarea>
         <button class="cta" disabled=${!photo || busy} onClick=${generate}>${busy ? 'Designing… (up to a minute)' : 'Generate my design'}</button>
+        <p class="cap">${left} free design${left === 1 ? '' : 's'} left</p>
         ${genError && html`<p class="err">${genError}</p>`}
-                <p class="center"><button class="chipbtn" onClick=${() => go(3)}>Test email form</button></p>
+        ${gate && html`<div class="ok">
+          <h3 style=${{marginTop:0}}>Want another design?</h3>
+          <p style=${{margin:'0 0 10px'}}>Your free design is used. Enter your email to unlock more.</p>
+          <input class="f" type="email" placeholder="you@example.com" value=${gEmail} onInput=${e => setGEmail(e.target.value)} autocomplete="email"/>
+          ${gErr && html`<p class="err">${gErr}</p>`}
+          <button class="cta" disabled=${gBusy} onClick=${unlock}>${gBusy ? 'Saving…' : 'Unlock more designs'}</button>
+        </div>`}
+        <p class="center"><button class="chipbtn" onClick=${() => go(3)}>Test email form</button></p>
       </div>`}
 
       ${step === 2 && html`<div>
@@ -198,13 +267,13 @@ function App() {
           <label>Project address</label><input class="f" value=${form.address} onInput=${set('address')} autocomplete="street-address"/>
           <p class="cap">Your details and request go to your landscaper.</p>
           ${error && html`<p class="err">${error}</p>`}
-          <button class="cta" disabled=${sending} onClick=${send}>${sending ? 'Sending…' : 'Send to Evergreen'}</button>
+          <button class="cta" disabled=${sending} onClick=${send}>${sending ? 'Sending…' : 'Send to ' + COMPANY}</button>
         </div>`}
       </div>`}
     </main>
   </div>`;
 }
-ReactDOM.createRoot(document.getElementById('root')).render(html`<${App}/>`);
+ReactDOM.createRoot(document.getElementById('root')).render((CO && CO.active) ? html`<${App}/>` : html`<${Off}/>`);
 </script>
 </body>
 </html>
